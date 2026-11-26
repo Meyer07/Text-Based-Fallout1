@@ -1,0 +1,7 @@
+*.o
+txtfallout
+tests/test_rules
+saves/
+.DS_Store
+*.d
+*.dSYM/
