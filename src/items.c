@@ -294,6 +294,10 @@ const ItemDef ITEMS[ITEM_COUNT] = {
     .id = "patrolTags", .name = "Brotherhood holotags", .type = IT_QUEST,
     .desc = "Steel holotags stamped with a patrol number. Somebody in the bunker will know the names.",
   },
+  [I_GLOWDISK] = {
+    .id = "glowReadout", .name = "Glow technical readout", .type = IT_QUEST, .weight = 1,
+    .desc = "A sealed pre-war plasma program, annotated by somebody who did not finish the thought. Proof you went down into the Glow.",
+  },
 };
 
 int item_by_id(const char *id) {

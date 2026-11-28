@@ -307,6 +307,7 @@ static void test_saves_and_death(void) {
   assert(difficulty_edge(DIFF_COUNT) == difficulty_edge(DIFF_NORMAL));
 
   g.difficulty = DIFF_HARD;
+  g.glow_trips = 3;
   g.p.caps = 42;
   set_flag(&g, F_chip_returned, 1);
   assert(save_game(&g, 2));
@@ -337,6 +338,7 @@ static void test_saves_and_death(void) {
   assert(g.p.hp == 30);
   assert(g.p.caps == 42);
   assert(g.difficulty == DIFF_HARD);
+  assert(g.glow_trips == 3);
   assert(player_flag(&g, F_chip_returned));
   assert(g.last_slot == 2); /* load_game records the slot it read */
 
@@ -403,8 +405,36 @@ static void test_shop_restock(void) {
   assert(SHOP_JAKE.stock[slot].qty == stocked);
 }
 
+static void test_glow_trial(void) {
+  int index = find_location("glow");
+  assert(index >= 0);
+  const Location *loc = LOCATIONS[index];
+  assert(find_area(loc, "rim") >= 0);
+  assert(find_area(loc, "annex") >= 0);
+  assert(art_has_area("glow", "rim"));
+  assert(Q_glow < QUEST_COUNT && F_glow_quest < FLAG_COUNT && F_glow_disk_taken < FLAG_COUNT);
+  assert(strcmp(quest_name(Q_glow), "The Glow") == 0);
+  assert(ITEMS[I_GLOWDISK].type == IT_QUEST);
+
+  Game g;
+  memset(&g, 0, sizeof g);
+  assert(!has_item(&g, I_GLOWDISK));
+  add_item(&g, I_GLOWDISK, 1);
+  assert(has_item(&g, I_GLOWDISK));
+
+  /* Radiation climbs with every descent and then levels off. */
+  int first = glow_descent_rads(&g);
+  Game hotter = g;
+  hotter.glow_trips = 3;
+  assert(glow_descent_rads(&hotter) > first);
+  hotter.glow_trips = 50;
+  Game also_capped = hotter;
+  also_capped.glow_trips = 6;
+  assert(glow_descent_rads(&hotter) == glow_descent_rads(&also_capped));
+}
+
 static void test_content_integrity(void) {
-  assert(NLOCATIONS_TOTAL == 10);
+  assert(NLOCATIONS_TOTAL == 11);
   for (int i = 0; i < NLOCATIONS_TOTAL; i++) {
     const Location *loc = LOCATIONS[i];
     assert(loc->id != NULL);
@@ -463,6 +493,7 @@ int main(void) {
   test_reputation();
   test_later_area_content();
   test_mariposa_ruin();
+  test_glow_trial();
   test_art_and_gates();
   test_saves_and_death();
   test_shop_restock();

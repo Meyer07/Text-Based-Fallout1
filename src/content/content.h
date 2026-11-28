@@ -20,5 +20,9 @@ extern const Location loc_bos;
 extern const Location loc_boneyard;
 extern const Location loc_mariposa;
 extern const Location loc_cathedral;
+extern const Location loc_glow;
+
+/* The Glow gets hotter with every visit. */
+int glow_descent_rads(const Game *g);
 
 #endif

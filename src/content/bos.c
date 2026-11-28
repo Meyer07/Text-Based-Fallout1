@@ -7,32 +7,30 @@ static void reveal_mariposa(Game *g) {
   set_flag(g, F_mariposa_known, 1);
 }
 
-static void trial_won(Game *g) {
+/* The trial is the Glow: climb into the crater, come back with the annex readout. */
+static void give_glow_trial(Game *g) {
+  if (player_flag(g, F_glow_quest)) return;
+  set_flag(g, F_glow_quest, 1);
+  int index = find_location("glow");
+  if (index >= 0) g->discovered[index] = 1;
+  advance_quest(g, Q_glow, 1);
+  ui_event("info", "The gatekeeper marks a crater south of the Boneyard on your map. \"A rope "
+                   "and some Rad-X. Do not be clever about it.\"");
+}
+
+static int glow_readout_ready(Game *g) {
+  return has_item(g, I_GLOWDISK) && !player_flag(g, F_bos_trial_done);
+}
+
+static void glow_trial_won(Game *g) {
   if (player_flag(g, F_bos_trial_done)) return;
   set_flag(g, F_bos_trial_done, 1);
   set_flag(g, F_bos_met, 1);
+  advance_quest(g, Q_glow, 3);
   rep_add(g, REP_BOS, 15);
   gain_xp(g, 250);
-  ui_event("good", "The knight lowers his laser rifle and pulls you to your feet. \"You are "
-                   "either very good or very lucky. The Elder will want to know which.\"");
-}
-
-static void fight_trial(Game *g) {
-  const EnemyDef *group[] = { &E_INITIATE };
-  combat_start(g, group, 1, 5, trial_won);
-}
-
-static void talk_way_in(Game *g) {
-  if (skill_check(&g->p, SK_SPEECH, -10) || skill_check(&g->p, SK_SCIENCE, -5)) {
-    set_flag(g, F_bos_trial_done, 1);
-    set_flag(g, F_bos_met, 1);
-    rep_add(g, REP_BOS, 10);
-    gain_xp(g, 200);
-    ui_event("good", "The gatekeeper listens, checks a manifest, and raises the blast door "
-                     "six inches. It is as close to a welcome as the Brotherhood gets.");
-  } else {
-    ui_event("bad", "The gatekeeper is not impressed. \"The trial, then. Or the road.\"");
-  }
+  ui_event("good", "The gatekeeper turns the readout over twice, then steps aside. \"You went "
+                   "down and came back up. The Elder is through the hall.\"");
 }
 
 static int needs_trial(Game *g) { return !player_flag(g, F_bos_trial_done); }
@@ -72,8 +70,11 @@ static int can_report(Game *g) {
 
 static const DialogOption gatekeeper_options[] = {
   { .label = "I want to speak with your Elder.", .next = "why" },
-  { .label = "I will take your trial.", .next = "trial" },
-  { .label = "There must be another way in.", .next = "talk" },
+  { .label = "I will take your trial.", .next = "trial", .avail = needs_trial,
+    .extra = give_glow_trial },
+  { .label = "I brought back a readout from the Glow.", .next = "glow_done",
+    .avail = glow_readout_ready, .take_item = ITEM_TAKE(I_GLOWDISK),
+    .extra = glow_trial_won },
   { .label = "Goodbye.", .next = NULL },
 };
 
@@ -88,19 +89,23 @@ static const DialogNode gatekeeper_nodes[] = {
   {
     .id = "why",
     .text = "\"The Elder decides what the Brotherhood knows. Before you see the Elder, you "
-            "prove you are worth the air. A trial by combat, or an argument good enough to "
-            "replace one.\"",
+            "prove you are worth the air. Not with a knife and not with a speech. There is a "
+            "crater south of the Boneyard where the war is still going on. Go down into it.\"",
     .options = gatekeeper_options, .noptions = COUNT(gatekeeper_options),
   },
   {
     .id = "trial",
-    .text = "\"Then we fight. Blunt weapons only, if you have them. If not, we will improvise.\"",
+    .text = "\"The annex at the bottom still has power, and it still has its records. Bring me "
+            "its technical readout and your skin still on, and we will talk about the Elder. "
+            "A rope and some Rad-X, if you want to be sensible about it.\"",
     .options = gatekeeper_options, .noptions = COUNT(gatekeeper_options),
   },
   {
-    .id = "talk",
-    .text = "\"Convince me. You have one breath.\"",
-    .options = gatekeeper_options, .noptions = COUNT(gatekeeper_options),
+    .id = "glow_done",
+    .text = "He breaks the seal, reads the first page, and passes it to a scribe without a word. "
+            "\"Then you are an initiate. The Elder is through the hall. Do not touch anything "
+            "on your way.\"",
+    .end = 1,
   },
 };
 
@@ -132,8 +137,8 @@ static const DialogOption elder_report_options[] = {
 static const DialogNode elder_nodes[] = {
   {
     .id = "start",
-    .text = "The Elder is old, scarred, and entirely without ceremony. \"You fought your way "
-            "in. That tells me you are stubborn. It does not tell me you are useful.\"",
+    .text = "The Elder is old, scarred, and entirely without ceremony. \"You came back out of "
+            "the Glow. That tells me you are stubborn. It does not tell me you are useful.\"",
     .options = elder_options, .noptions = COUNT(elder_options),
   },
   {
@@ -291,10 +296,9 @@ static const Npc vree = {
 /* ------------------------------------------------------------------ areas */
 
 static const Action actions_gate[] = {
-  { "Take the trial by combat", needs_trial, fight_trial },
-  { "Argue your way past the gatekeeper", needs_trial, talk_way_in },
   { "Enter the bunker", trial_done, enter_bunker },
 };
+static const char *const npcs_gate[] = { "gatekeeper" };
 
 static const Exit exits_hall[] = {
   { "Back to the gate", "out", "gate" },
@@ -318,6 +322,7 @@ static const Area bos_areas[] = {
     .desc = "A steel door set into a hillside, lit by two floodlights and guarded by a man in "
             "power armor. The Brotherhood does not advertise, but it does not hide either.",
     .actions = actions_gate, .nactions = COUNT(actions_gate),
+    .npcs = npcs_gate, .nnpcs = COUNT(npcs_gate),
     .worldmap = 1,
   },
   {

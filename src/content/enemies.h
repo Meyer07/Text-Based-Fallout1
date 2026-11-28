@@ -18,7 +18,6 @@ extern const EnemyDef E_MUTANT;
 extern const EnemyDef E_NIGHTKIN;
 extern const EnemyDef E_DEATHCLAW;
 extern const EnemyDef E_KNIGHT;
-extern const EnemyDef E_INITIATE;
 extern const EnemyDef E_GIZMO;
 extern const EnemyDef E_KILLIAN;
 extern const EnemyDef E_SET;

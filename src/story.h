@@ -31,7 +31,8 @@
   X(guns_quest) X(range_cleared) X(prototype_taken) X(prototype_returned) \
   X(patrol_quest) X(cells_clear) X(patrol_found) X(patrol_returned) \
   X(follower_quest) X(jules_found) X(follower_returned) X(fev_analyzed) \
-  X(favor_killian) X(favor_razor) X(favor_rook) X(favor_vree) X(favor_nicole)
+  X(favor_killian) X(favor_razor) X(favor_rook) X(favor_vree) X(favor_nicole) \
+  X(glow_quest) X(glow_disk_taken)
 
 #define AS_ENUM(name) F_##name,
 typedef enum { FLAG_LIST(AS_ENUM) FLAG_COUNT } FlagId;
@@ -55,7 +56,8 @@ typedef enum { FLAG_LIST(AS_ENUM) FLAG_COUNT } FlagId;
   X(scout, "The Blades' Scout") \
   X(guns, "The Gun Runners' Prototype") \
   X(patrol, "The Lost Patrol") \
-  X(follower, "The Missing Follower")
+  X(follower, "The Missing Follower") \
+  X(glow, "The Glow")
 
 #define AS_QUEST_ENUM(name, title) Q_##name,
 typedef enum { QUEST_LIST(AS_QUEST_ENUM) QUEST_COUNT } QuestId;

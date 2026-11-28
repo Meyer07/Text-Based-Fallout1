@@ -273,6 +273,7 @@ int save_game(const Game *g, int slot) {
   fprintf(f, "time=%d %d\n", g->day, g->hour);
   fprintf(f, "water=%d\n", g->water_days);
   fprintf(f, "difficulty=%d\n", g->difficulty);
+  fprintf(f, "glowtrips=%d\n", g->glow_trips);
 
   fprintf(f, "discovered=");
   for (int i = 0; i < NLOCATIONS_TOTAL; i++) {
@@ -446,6 +447,10 @@ int load_game(Game *g, int slot) {
       int diff = atoi(value);
       g->difficulty = (diff >= 0 && diff < DIFF_COUNT) ? diff : DIFF_NORMAL;
     }
+    else if (strcmp(key, "glowtrips") == 0) {
+      int trips = atoi(value);
+      g->glow_trips = trips > 0 ? trips : 0;   /* old saves have no count */
+    }
     else if (strcmp(key, "discovered") == 0) {
       char buffer[1024];
       snprintf(buffer, sizeof buffer, "%s", value);
@@ -588,6 +593,7 @@ void game_new(Game *g, const char *name, int sex, Special s,
   g->hour = 8;
   g->water_days = 150;
   g->difficulty = DIFF_NORMAL;
+  g->glow_trips = 0;
   g->loc = find_location("vault13");
   if (g->loc < 0) g->loc = 0;
   g->area = 0;

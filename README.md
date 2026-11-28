@@ -54,9 +54,15 @@ The full main quest, not a demo:
   plus Jake's lost crate of gun parts and Martha's Necropolis water sample.
 - **Necropolis**: the ghouls, the broken pump, and the water chip under a
   super-mutant-held vault.
-- **Brotherhood of Steel**: the gatekeeper's trial, the Elder's Mariposa errand,
-  power armor, energy weapons, and Scribe Vree's workshop. Vree will read the
-  FEV holodisk and hires you to find a patrol that vanished at Mariposa.
+- **Brotherhood of Steel**: the gatekeeper's trial — a descent into the Glow
+  and back with its technical readout — the Elder's Mariposa errand, power
+  armor, energy weapons, and Scribe Vree's workshop. Vree will read the FEV
+  holodisk and hires you to find a patrol that vanished at Mariposa.
+- **The Glow**: a crater south of the Boneyard, still hot, its research annex
+  still powered. A rope gets you down, and the climb warns you what the descent
+  will cost and whether Rad-X is in your blood yet. Every trip is hotter than
+  the last, so the crater punishes scavenging. The readout at the bottom is what
+  buys the Brotherhood's door.
 - **The Boneyard**: the Blades vs the Regulators (fight or negotiate), Gun
   Runners, and the Followers' library. Razor's scout is lost in the old subway
   under Adytum, Rook lost a prototype receiver to the radscorpions in the test

@@ -97,12 +97,6 @@ const EnemyDef E_KNIGHT = {
   .loot_item = I_CELLS, .loot_chance = 30, .sequence = 10,
 };
 
-const EnemyDef E_INITIATE = {
-  .id = "initiate", .name = "Brotherhood initiate", .hp = 30, .ac = 8, .dt = 2, .dr = 15,
-  .skill = 55, .weapon = I_SLEDGE, .dmg_min = 4, .dmg_max = 12, .xp = 120,
-  .loot_item = I_NONE, .sequence = 8,
-};
-
 const EnemyDef E_GIZMO = {
   .id = "gizmo", .name = "Gizmo", .hp = 50, .ac = 8, .dt = 3, .dr = 25,
   .skill = 60, .weapon = I_PISTOL223, .dmg_min = 15, .dmg_max = 25, .xp = 150,

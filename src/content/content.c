@@ -12,6 +12,7 @@ const Location *LOCATIONS[] = {
   &loc_boneyard,
   &loc_mariposa,
   &loc_cathedral,
+  &loc_glow,   /* appended so existing saves keep their area indices */
 };
 
 int NLOCATIONS_TOTAL = COUNT(LOCATIONS);

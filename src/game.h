@@ -210,6 +210,7 @@ struct Game {
   int last_ending;
   int last_slot;           /* save slot last written or loaded, 0 for none */
   int difficulty;          /* DIFF_* chosen at character creation */
+  int glow_trips;          /* descents into the Glow; the crater gets hotter each time */
 };
 
 /* state.c */

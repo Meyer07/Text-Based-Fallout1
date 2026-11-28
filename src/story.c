@@ -175,6 +175,15 @@ const QuestInfo QUEST_TABLE[QUEST_COUNT] = {
       NULL,
     },
   },
+  [Q_glow] = {
+    "The Glow",
+    {
+      "The Brotherhood's gatekeeper wants proof: something worth carrying out of the Glow.",
+      "You have the annex's technical readout. Take it back to the bunker gate.",
+      "The gatekeeper accepted the readout. The Brotherhood has opened its door.",
+      NULL, NULL, NULL,
+    },
+  },
   [Q_follower] = {
     "The Missing Follower",
     {
