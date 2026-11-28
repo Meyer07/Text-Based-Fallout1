@@ -1,11 +1,14 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include <stddef.h>
+
 #include "player.h"
 #include "reputation.h"
 #include "rules.h"
 #include "story.h"
 
+#define MAX_SLOTS 3
 #define MAX_ENEMIES 6
 #define MAX_LOCATIONS 12
 #define MAX_AREAS 160
@@ -13,6 +16,7 @@
 #define MAX_DROPPED 64
 #define MAX_ACTIONS 8
 #define MAX_EXITS 8
+#define SHOP_RESTOCK_DAYS 7   /* traders restore their opening shelves this often */
 
 #define MODE_AREA 0
 #define MODE_WORLDMAP 1
@@ -63,6 +67,8 @@ typedef struct {
   void (*on_win)(Game *);
   void (*on_flee)(Game *);
   const char *title;
+  const char *killer;     /* enemy that landed the killing blow, if any */
+  int killer_damage;
 } Combat;
 
 typedef struct {
@@ -202,6 +208,8 @@ struct Game {
   int game_over;
   int finished;
   int last_ending;
+  int last_slot;           /* save slot last written or loaded, 0 for none */
+  int difficulty;          /* DIFF_* chosen at character creation */
 };
 
 /* state.c */
@@ -231,6 +239,9 @@ void rest_hours(Game *g, int hours);
 void advance_days(Game *g, int days);
 int save_game(const Game *g, int slot);
 int load_game(Game *g, int slot);
+int restart_from_save(Game *g);
+int save_summary(int slot, char *out, size_t size);
+int slot_dweller(int slot, char *out, size_t size);
 int save_exists(int slot);
 const char *save_path(int slot);
 void log_line(Game *g, const char *text);
@@ -245,6 +256,10 @@ void dialogue_run(Game *g, const Npc *npc);
 
 /* shop.c */
 void shop_open(Game *g, Shop *shop);
+
+/* content/shops.c */
+void shops_init(void);
+void shops_restock(void);
 
 /* world.c */
 void join_companion(Game *g, int index, int hp);

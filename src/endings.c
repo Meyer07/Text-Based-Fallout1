@@ -9,6 +9,32 @@ static void slide(const char *title, const char *text) {
   ui_text(text);
 }
 
+/* A short account of the fight that killed you, drawn from the combat state
+   that is still sitting in the game when the death screen is reached. */
+static void death_recap(const Game *g) {
+  if (g->combat.n <= 0) return;
+  int total = g->combat.n;
+  int downed = 0;
+  for (int i = 0; i < total; i++)
+    if (!g->combat.enemies[i].alive) downed++;
+  int standing = total - downed;
+  int round = g->combat.round > 0 ? g->combat.round : 1;
+
+  if (g->combat.killer) {
+    ui_say("The %s landed the last hit in round %d, %d damage past your guard.",
+           g->combat.killer, round, g->combat.killer_damage);
+  } else {
+    ui_say("The fight lasted %d round%s.", round, round == 1 ? "" : "s");
+  }
+
+  if (downed == 0)
+    ui_text("You did not take one of them with you.");
+  else if (standing == 0)
+    ui_say("You took all %d of them with you, and died before you could enjoy it.", total);
+  else
+    ui_say("You took %d of the %d with you. %d still stood.", downed, total, standing);
+}
+
 void endings_run(Game *g) {
   if (g->last_ending == 5) return; /* quit to title */
 
@@ -26,6 +52,24 @@ void endings_run(Game *g) {
     ui_heading("YOU DIED");
     ui_say("You fell on day %d, in %s. The wasteland does not mark the place.",
            g->day > 0 ? g->day : 1, LOCATIONS[g->loc]->name);
+    death_recap(g);
+
+    if (g->last_slot > 0 && save_exists(g->last_slot)) {
+      int slot = g->last_slot;
+      ui_blank();
+      ui_text("The save you made is still on the disk, and the wasteland is not done "
+              "with you yet.");
+      ui_menu_item(1, "Restart from slot %d", slot);
+      ui_menu_item(2, "Accept your fate");
+      if (ui_ask_number("> ", 2) == 1) {
+        if (restart_from_save(g)) {
+          ui_event("good", "You wake up in %s. Slot %d loaded.", game_area(g)->name, slot);
+          return;
+        }
+        ui_event("bad", "That save could not be read.");
+      }
+    }
+
     ui_text("Vault 13 waits for a water chip that will never arrive.");
     g->finished = 1;
     return;
@@ -102,6 +146,12 @@ void endings_run(Game *g) {
   if (player_flag(g, F_bos_trial_done)) {
     slide("THE BROTHERHOOD OF STEEL", "The Brotherhood opens its bunker a little wider. "
           "Their scribes copy what you saw at Mariposa and argue about it for years.");
+  }
+
+  if (player_flag(g, F_mariposa_destroyed)) {
+    slide("MARIPOSA", "The base that made the Master's soldiers is a crater, and the vats "
+          "went with it. No more super mutants will be dipped in that dark. A Brotherhood "
+          "patrol goes to look at the hole, and comes back without saying much about it.");
   }
 
   if (player_flag(g, F_patrol_returned)) {

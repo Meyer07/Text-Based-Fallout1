@@ -24,22 +24,27 @@ static void title_screen(void) {
 
 static int pick_slot_for_load(void) {
   ui_heading("LOAD GAME");
+  ui_text("Each slot holds one vault dweller.");
   int available = 0;
-  for (int slot = 1; slot <= 3; slot++) {
-    if (save_exists(slot)) {
-      ui_menu_item(slot, "Slot %d", slot);
-      available++;
-    } else {
+  char summary[160];
+  for (int slot = 1; slot <= MAX_SLOTS; slot++) {
+    if (!save_exists(slot)) {
       printf("  %s%d) Slot %d (empty)%s\n", ui_c(UI_GRAY), slot, slot, ui_r());
+      continue;
     }
+    if (save_summary(slot, summary, sizeof summary))
+      ui_menu_item(slot, "Slot %d  %s%s%s", slot, ui_c(UI_GRAY), summary, ui_r());
+    else
+      ui_menu_item(slot, "Slot %d  unreadable", slot);
+    available++;
   }
   if (available == 0) {
     ui_event("info", "No saved games yet.");
     return 0;
   }
-  ui_menu_item(4, "Back");
-  int pick = ui_ask_number("> ", 4);
-  if (pick <= 0 || pick == 4) return 0;
+  ui_menu_item(MAX_SLOTS + 1, "Back");
+  int pick = ui_ask_number("> ", MAX_SLOTS + 1);
+  if (pick <= 0 || pick == MAX_SLOTS + 1) return 0;
   return pick;
 }
 
@@ -57,6 +62,7 @@ int main(int argc, char **argv) {
 
   srand(seed);
   ui_init(color);
+  shops_init();
 
   Game game;
   memset(&game, 0, sizeof game);
@@ -64,8 +70,8 @@ int main(int argc, char **argv) {
   for (;;) {
     title_screen();
     ui_blank();
-    ui_menu_item(1, "New game");
-    ui_menu_item(2, "Load game");
+    ui_menu_item(1, "New dweller");
+    ui_menu_item(2, "Load a vault dweller");
     ui_menu_item(3, "Quit");
 
     int pick = ui_ask_number("> ", 3);

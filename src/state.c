@@ -163,21 +163,32 @@ int reload_weapon(Game *g) {
   return take;
 }
 
+/* Traders restock when the calendar crosses a week boundary. */
+static void restock_if_week_turned(Game *g, int day_before) {
+  if (day_before / SHOP_RESTOCK_DAYS == g->day / SHOP_RESTOCK_DAYS) return;
+  shops_restock();
+  ui_event("info", "A new week on the road: the traders have restocked their shelves.");
+}
+
 void rest_hours(Game *g, int hours) {
   Derived d;
   derived_stats(&g->p, &d);
+  int day_before = g->day;
   g->hour += hours;
   while (g->hour >= 24) {
     g->hour -= 24;
     g->day++;
   }
+  restock_if_week_turned(g, day_before);
   heal_player(g, d.healing_rate * hours / 8 + 1);
   ui_event("info", "You rest. Eight hours pass, and your wounds knit a little.");
 }
 
 void advance_days(Game *g, int days) {
   if (days <= 0) return;
+  int day_before = g->day;
   g->day += days;
+  restock_if_week_turned(g, day_before);
   if (g->water_days > 0) {
     g->water_days -= days;
     if (g->water_days <= 0) {
@@ -192,7 +203,7 @@ void advance_days(Game *g, int days) {
 const char *save_path(int slot) {
   static char buffer[64];
   if (slot < 1) slot = 1;
-  if (slot > 3) slot = 3;
+  if (slot > MAX_SLOTS) slot = MAX_SLOTS;
   snprintf(buffer, sizeof buffer, "saves/slot%d.sav", slot);
   return buffer;
 }
@@ -261,6 +272,7 @@ int save_game(const Game *g, int slot) {
   fprintf(f, "area=%s\n", LOCATIONS[g->loc]->areas[g->area].id);
   fprintf(f, "time=%d %d\n", g->day, g->hour);
   fprintf(f, "water=%d\n", g->water_days);
+  fprintf(f, "difficulty=%d\n", g->difficulty);
 
   fprintf(f, "discovered=");
   for (int i = 0; i < NLOCATIONS_TOTAL; i++) {
@@ -337,6 +349,7 @@ int load_game(Game *g, int slot) {
   g->p.weapon = I_NONE;
   g->p.armor = I_NONE;
   g->water_days = 150;
+  g->difficulty = DIFF_NORMAL;   /* saves written before difficulty existed */
   g->loc = 0;
   g->area = 0;
 
@@ -429,6 +442,10 @@ int load_game(Game *g, int slot) {
       g->day = t[0];
       g->hour = t[1];
     } else if (strcmp(key, "water") == 0) g->water_days = atoi(value);
+    else if (strcmp(key, "difficulty") == 0) {
+      int diff = atoi(value);
+      g->difficulty = (diff >= 0 && diff < DIFF_COUNT) ? diff : DIFF_NORMAL;
+    }
     else if (strcmp(key, "discovered") == 0) {
       char buffer[1024];
       snprintf(buffer, sizeof buffer, "%s", value);
@@ -494,7 +511,44 @@ int load_game(Game *g, int slot) {
 
   if (!version_ok) return 0;
   if (g->p.name[0] == '\0') return 0;
+  g->last_slot = slot;
   sync_player(g);
+  return 1;
+}
+
+int restart_from_save(Game *g) {
+  int slot = g->last_slot;
+  if (slot < 1 || slot > 3) return 0;
+  if (!save_exists(slot)) return 0;
+
+  Game loaded;
+  if (!load_game(&loaded, slot)) return 0;
+
+  *g = loaded;
+  g->game_over = OVER_NONE;
+  g->finished = 0;
+  g->in_combat = 0;
+  g->mode = MODE_AREA;
+  return 1;
+}
+
+/* The name of the vault dweller living in a slot, or 0 if the slot is empty or
+   unreadable. This is what pairs a dweller with their slot. */
+int slot_dweller(int slot, char *out, size_t size) {
+  if (!out || size == 0) return 0;
+  if (!save_exists(slot)) return 0;
+  Game peek;
+  if (!load_game(&peek, slot)) return 0;
+  snprintf(out, size, "%s", peek.p.name);
+  return 1;
+}
+
+int save_summary(int slot, char *out, size_t size) {
+  if (!out || size == 0) return 0;
+  Game peek;
+  if (!load_game(&peek, slot)) return 0;
+  snprintf(out, size, "%s, level %d - %s, %s, day %d %02d:00", peek.p.name, peek.p.level,
+           game_location(&peek)->name, game_area(&peek)->name, peek.day, peek.hour);
   return 1;
 }
 
@@ -533,6 +587,7 @@ void game_new(Game *g, const char *name, int sex, Special s,
   g->day = 1;
   g->hour = 8;
   g->water_days = 150;
+  g->difficulty = DIFF_NORMAL;
   g->loc = find_location("vault13");
   if (g->loc < 0) g->loc = 0;
   g->area = 0;

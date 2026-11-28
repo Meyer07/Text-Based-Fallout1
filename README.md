@@ -22,14 +22,24 @@ Run the rules tests:
 make test
 ```
 
-Saves go to `saves/slot1.sav` … `saves/slot3.sav`.
+Saves go to `saves/slot1.sav` … `saves/slot3.sav`. Character creation pairs each
+vault dweller with a slot: it offers the first empty one, shows who already lives
+in the others, and asks before replacing anybody. A bare `save` (or `quicksave`)
+writes that dweller's slot and a bare `load` reads it, so several people can play
+on one machine without touching each other's run; `save 2` still writes slot 2 by
+hand. The load menu lists each slot's dweller, level, town and in-game day.
+
+If you die, the game offers to reload that same slot, so a run only stays dead
+if you have never saved or you choose to accept it. Dying also gives a short
+account of the fight: what landed the last hit, how long you lasted, and how
+many of them you took with you.
 
 ## What is in it
 
 The full main quest, not a demo:
 
-- **Character creation**: SPECIAL (5 points to distribute), 10 traits, 18 skills,
-  3 tag skills.
+- **Character creation**: save slot, difficulty, SPECIAL (5 points to distribute),
+  10 traits, 18 skills, 3 tag skills.
 - **Vault 13**: the Overseer, the water-chip briefing, the emergency locker.
 - **Shady Sands**: Seth, Aradesh, Ian as a companion, Tandi's kidnapping, the
   radscorpion cave, the Khan camp.
@@ -51,11 +61,13 @@ The full main quest, not a demo:
   Runners, and the Followers' library. Razor's scout is lost in the old subway
   under Adytum, Rook lost a prototype receiver to the radscorpions in the test
   range, and Nicole wants a missing Follower back from the Cathedral.
-- **Mariposa**: mutant guards, the FEV vats, the research holodisk, a reactor
-  you can sabotage, and a detention level where the Brotherhood's lost patrol
-  ended up.
+- **Mariposa**: mutant guards, the FEV vats, the research holodisk, and a
+  detention level where the Brotherhood's lost patrol ended up. Rig the reactor
+  and run: the base goes up behind you and is a sealed crater afterwards.
 - **The Cathedral**: cultists, nightkin, the pilgrims' dormitory, and the
-  Master — join him, fight him, or convince him with the Mariposa logs.
+  Master — join him, fight him, or convince him with the Mariposa logs. Speech
+  70 with the holodisk in hand will do it; if Vree has analysed the disk for
+  you, her reading carries the argument at Speech 45.
 - **Reputation and karma**: seven factions keep score (Junktown, the Hub,
   Necropolis, the Brotherhood, Adytum, the Gun Runners and the Followers),
   and your personal karma tracks whether you were decent about it. Standing
@@ -89,6 +101,8 @@ Fallout 1-derived, with a few documented simplifications:
 - Companions (Ian, Dogmeat) fight on their own turn.
 - The water-chip clock: 150 days, extendable by 100 through the Water
   Merchants, stopped by returning the chip.
+- Shops keep their stock and caps between visits, and every seventh day on the
+  road the traders restock their opening shelves and caps.
 - Chems with timed effects and addiction: Jet (+2 AP, 4 hours, 40% addictive),
   Psycho (+15 DR, +2 damage, 6 hours, 20%), Buffout (+2 ST, +1 EN, 6 hours,
   25%), Mentats (+2 IN, +1 CH, 6 hours, 20%), and Rad-X (+25 rad resistance,
@@ -101,6 +115,14 @@ Fallout 1-derived, with a few documented simplifications:
   per-quest modifiers, with labels at 10/40/75 (Accepted/Liked/Idolized) and
   their negative mirrors. Karma is independent of faction standing. Prices
   shift by 10% at Liked and 20% at Idolized (and up at Hated/Vilified).
+
+- Combat is tilted in the player's favour, since starting small-guns skill is
+  far below a raider's accuracy while most encounters are two or three
+  hostiles. Character creation asks for a difficulty and that sets the length of
+  the lever: Easy 25, Normal 15, Hard 5, where the number is points of accuracy
+  and percent of damage after armour. Your attacks go up by it and incoming
+  attacks come down by it. Normal is the previous default. The values are the
+  `DIFFICULTY_TABLE` in `src/rules.c` and are stored in the save.
 
 Simplifications: one DT/DR pair per armor instead of per damage type, no hex
 grid (distance is tracked in abstract hexes), and burst fire rolls each round
@@ -116,9 +138,12 @@ number of an option, or:
 ```
 look  sheet  inv  quests  rep  skills  perks  doctor  map  go north
 talk seth  take spear  use stimpak  equip rifle  reload
-drop junk  rest  save [1-3]  load [1-3]  quit  help
+drop junk  rest  save [1-3]  quicksave  load [1-3]  quit  help
 ```
 
+Each vault dweller keeps the slot they were created in; bare `save`, `quicksave`
+and bare `load` all act on it. Dying offers `Restart from slot N` at the death
+screen, which reloads that save and drops you back into play with nothing lost.
 `doctor` splints a crippled limb using the Doctor skill. Meals are not the
 only thing you can use: `use jet`, `use buffout`, `use mentats`, `use psycho`
 and `use radx` dose chems, and `use stimpak` still heals. `rep` lists your

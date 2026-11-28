@@ -399,7 +399,10 @@ static void cmd_help(void) {
   ui_text("You can type a number from the menu, or a command:");
   ui_text("look, sheet, inv, quests, rep, skills, perks, doctor, map, go north, talk seth, "
           "take spear, use stimpak, equip rifle, reload, drop junk, rest, save [1-3], "
-          "load [1-3], quit.");
+          "quicksave, load [1-3], quit.");
+  ui_text("Each vault dweller keeps one save slot, chosen when they are created. Bare "
+          "'save' and 'quicksave' write that slot and overwrite it; bare 'load' reads it. "
+          "'save 2' or 'load 2' reaches another slot by hand.");
   ui_text("Combat accepts numbers only. Aimed shots trade accuracy for criticals; armour "
           "subtracts damage threshold before resistance.");
 }
@@ -425,24 +428,44 @@ static void cmd_doctor(Game *g) {
   ui_event("good", "You set and splint your %s. It will hold.", cripple_name(limb));
 }
 
-static void cmd_save(Game *g, const char *rest) {
-  int slot = 1;
+/* An explicit slot wins; otherwise save over the slot this run came from. */
+static int slot_arg(const Game *g, const char *rest) {
   if (rest && *rest) {
     int n = atoi(rest);
-    if (n >= 1 && n <= 3) slot = n;
+    if (n >= 1 && n <= 3) return n;
   }
-  if (save_game(g, slot))
+  if (g->last_slot >= 1 && g->last_slot <= 3) return g->last_slot;
+  return 1;
+}
+
+static void cmd_save(Game *g, const char *rest) {
+  int slot = slot_arg(g, rest);
+
+  /* An explicit slot may hold somebody else's dweller; ask before replacing
+     them. A bare save always lands in this dweller's own slot. */
+  char who[40];
+  if (rest && *rest && slot_dweller(slot, who, sizeof who) &&
+      strcmp(who, g->p.name) != 0) {
+    ui_blank();
+    printf("  %sSlot %d belongs to %s.%s\n", ui_c(UI_YELLOW), slot, who, ui_r());
+    ui_menu_item(1, "Overwrite %s", who);
+    ui_menu_item(2, "Keep their save");
+    if (ui_ask_number("> ", 2) != 1) {
+      ui_event("info", "Saved nothing. Slot %d still belongs to %s.", slot, who);
+      return;
+    }
+  }
+
+  if (save_game(g, slot)) {
+    g->last_slot = slot;
     ui_event("good", "Game saved to slot %d.", slot);
-  else
+  } else {
     ui_event("bad", "Could not write the save file.");
+  }
 }
 
 static void cmd_load(Game *g, const char *rest) {
-  int slot = 1;
-  if (rest && *rest) {
-    int n = atoi(rest);
-    if (n >= 1 && n <= 3) slot = n;
-  }
+  int slot = slot_arg(g, rest);
   if (!save_exists(slot)) {
     ui_event("warn", "Slot %d is empty.", slot);
     return;
@@ -638,7 +661,8 @@ void area_turn(Game *g) {
     g->hour++;
     if (g->hour >= 24) { g->hour -= 24; advance_days(g, 1); }
     ui_event("info", "An hour passes.");
-  } else if (strcmp(lower, "save") == 0) cmd_save(g, rest);
+  } else if (strcmp(lower, "save") == 0 || strcmp(lower, "quicksave") == 0 ||
+             strcmp(lower, "qsave") == 0) cmd_save(g, rest);
   else if (strcmp(lower, "load") == 0) cmd_load(g, rest);
   else if (strcmp(lower, "quit") == 0 || strcmp(lower, "exit") == 0) {
     g->last_ending = 5;
@@ -777,15 +801,24 @@ void start_endgame(Game *g) {
 }
 
 void game_run(Game *g) {
-  while (!g->finished && g->game_over == OVER_NONE) {
-    if (g->in_combat) {
-      combat_run(g);
-      continue;
+  for (;;) {
+    while (!g->finished && g->game_over == OVER_NONE) {
+      if (g->in_combat) {
+        combat_run(g);
+        continue;
+      }
+      if (g->mode == MODE_WORLDMAP) world_map_turn(g);
+      else area_turn(g);
     }
-    if (g->mode == MODE_WORLDMAP) world_map_turn(g);
-    else area_turn(g);
+    if (g->finished) break;
+    endings_run(g);
+    if (g->finished) break;
+    if (g->game_over != OVER_NONE) {
+      /* Nothing to fall back to; the run is over. */
+      g->finished = 1;
+      break;
+    }
   }
-  endings_run(g);
 }
 
 void join_companion(Game *g, int index, int hp) {

@@ -90,8 +90,12 @@ static void fight_master(Game *g) {
   combat_start(g, group, 3, 6, master_won);
 }
 
+/* The Mariposa records are the argument; Vree's analysis of them is the better one. */
 static int can_convince(Game *g) {
-  return player_flag(g, F_fev_disk_taken) && skill_value(&g->p, SK_SPEECH) >= 70;
+  if (!player_flag(g, F_fev_disk_taken) && !player_flag(g, F_fev_analyzed)) return 0;
+  int speech = skill_value(&g->p, SK_SPEECH);
+  if (player_flag(g, F_fev_analyzed)) speech += 25;
+  return speech >= 70;
 }
 
 /* ------------------------------------------------------------------ Master dialogue */

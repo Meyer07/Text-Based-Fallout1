@@ -4,6 +4,20 @@
 #include "player.h"
 
 typedef struct {
+  const char *name;
+  int edge;
+  const char *desc;
+} DifficultyDef;
+
+#define DIFF_EASY 0
+#define DIFF_NORMAL 1
+#define DIFF_HARD 2
+#define DIFF_COUNT 3
+
+extern const DifficultyDef DIFFICULTY_TABLE[DIFF_COUNT];
+int difficulty_edge(int difficulty);
+
+typedef struct {
   int max_hp;
   int ap;
   int ac;

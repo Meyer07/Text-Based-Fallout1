@@ -19,6 +19,59 @@ static void show_special(const Special *s, int pool) {
   printf("  %s9)%s Done\n", ui_c(UI_BOLD), ui_r());
 }
 
+static int choose_slot(const char *name) {
+  int suggestion = 1;
+  for (int slot = 1; slot <= MAX_SLOTS; slot++)
+    if (!save_exists(slot)) { suggestion = slot; break; }
+
+  for (;;) {
+    ui_heading("SAVE SLOT");
+    ui_text("Each vault dweller gets one save slot, so several people can share this "
+            "machine. 'save', 'quicksave' and death restarts all use this dweller's slot.");
+    for (int slot = 1; slot <= MAX_SLOTS; slot++) {
+      char who[40];
+      if (slot_dweller(slot, who, sizeof who))
+        printf("  %s%d)%s Slot %d  %s%s%s\n", ui_c(UI_BOLD), slot, ui_r(), slot,
+               ui_c(UI_CYAN), who, ui_r());
+      else
+        printf("  %s%d)%s Slot %d  %s(empty)%s\n", ui_c(UI_BOLD), slot, ui_r(), slot,
+               ui_c(UI_GRAY), ui_r());
+    }
+
+    char prompt[96];
+    snprintf(prompt, sizeof prompt, "Slot for %s (enter for %d): ", name, suggestion);
+    int pick = ui_ask_number(prompt, MAX_SLOTS);
+    if (pick < 0) return -1;
+    if (pick == 0) pick = suggestion;
+    if (pick < 1 || pick > MAX_SLOTS) continue;
+
+    char who[40];
+    if (slot_dweller(pick, who, sizeof who)) {
+      ui_blank();
+      printf("  %sSlot %d already holds %s.%s\n", ui_c(UI_YELLOW), pick, who, ui_r());
+      ui_text("Creating a dweller here replaces that save, and there is no way back.");
+      ui_menu_item(1, "Replace %s", who);
+      ui_menu_item(2, "Choose another slot");
+      int confirm = ui_ask_number("> ", 2);
+      if (confirm < 0) return -1;
+      if (confirm != 1) continue;
+    }
+    return pick;
+  }
+}
+
+static int choose_difficulty(void) {
+  ui_heading("DIFFICULTY");
+  ui_text("The wasteland does not fight fair, and the numbers below decide how far "
+          "combat leans your way: they shift your accuracy and damage up and the "
+          "enemy's down. Difficulty is fixed once you enter the vault.");
+  for (int i = 0; i < DIFF_COUNT; i++)
+    ui_menu_item(i + 1, "%-7s %s", DIFFICULTY_TABLE[i].name, DIFFICULTY_TABLE[i].desc);
+  int pick = ui_ask_number("Difficulty (enter for Normal): ", DIFF_COUNT);
+  if (pick < 0) return -1;
+  return pick == 0 ? DIFF_NORMAL : pick - 1;
+}
+
 static int choose_traits(int *traits) {
   int count = 0;
   for (;;) {
@@ -86,12 +139,18 @@ int character_create(Game *g) {
     name = strdup("Dweller");
   }
 
+  int slot = choose_slot(name);
+  if (slot < 0) { free(name); return 0; }
+
   ui_blank();
   printf("  %s1)%s Male\n", ui_c(UI_BOLD), ui_r());
   printf("  %s2)%s Female\n", ui_c(UI_BOLD), ui_r());
   int sex_pick = ui_ask_number("Sex: ", 2);
   if (sex_pick < 0) { free(name); return 0; }
   int sex = sex_pick == 2 ? 1 : 0;
+
+  int difficulty = choose_difficulty();
+  if (difficulty < 0) { free(name); return 0; }
 
   Special s = { 5, 5, 5, 5, 5, 5, 5 };
   int pool = 5;
@@ -152,6 +211,9 @@ int character_create(Game *g) {
 
   ui_heading("SUMMARY");
   printf("  %s%s%s, %s\n", ui_c(UI_BOLD), name, ui_r(), sex == 0 ? "male" : "female");
+  printf("  %-13s %s%s%s\n", "Difficulty", ui_c(UI_CYAN),
+         DIFFICULTY_TABLE[difficulty].name, ui_r());
+  printf("  %-13s %s%d%s\n", "Save slot", ui_c(UI_CYAN), slot, ui_r());
   for (int i = 0; i < 7; i++)
     printf("  %-13s %s%2d%s\n", SPECIAL_NAMES[i], ui_c(UI_CYAN), special_get(&s, i), ui_r());
   ui_blank();
@@ -169,6 +231,8 @@ int character_create(Game *g) {
   if (confirm != 1) { free(name); return 0; }
 
   game_new(g, name, sex, s, traits, ntraits, tags);
+  g->difficulty = difficulty;
+  g->last_slot = slot;   /* this dweller's slot: bare save/load and death restart use it */
   free(name);
   return 1;
 }

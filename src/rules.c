@@ -3,6 +3,20 @@
 
 #include <stdio.h>
 
+const DifficultyDef DIFFICULTY_TABLE[DIFF_COUNT] = {
+  { "Easy", 25,
+    "your attacks +25 to hit and +25% damage, incoming attacks -25 and -25%" },
+  { "Normal", 15,
+    "your attacks +15 to hit and +15% damage, incoming attacks -15 and -15%" },
+  { "Hard", 5,
+    "your attacks +5 to hit and +5% damage, incoming attacks -5 and -5%" },
+};
+
+int difficulty_edge(int difficulty) {
+  if (difficulty < 0 || difficulty >= DIFF_COUNT) difficulty = DIFF_NORMAL;
+  return DIFFICULTY_TABLE[difficulty].edge;
+}
+
 int special_get(const Special *s, int index) {
   switch (index) {
     case 0: return s->strength;

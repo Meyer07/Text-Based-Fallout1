@@ -1,4 +1,5 @@
 #include "shops.h"
+#include "content.h"
 
 Shop SHOP_KILLIAN = {
   .name = "Killian's General Store",
@@ -80,3 +81,21 @@ Shop SHOP_TRADER = {
   .greeting = "A brahmin-drawn cart, a tired man with a rifle across his knees, and the "
               "smell of old leather. \"Road's been bad. Buy something.\"",
 };
+
+/* The shops above are live state: buying and selling rewrite them in place. Keep
+   a copy of how they opened so a restock can put the shelves back. */
+static Shop *const ALL_SHOPS[] = {
+  &SHOP_KILLIAN, &SHOP_DOC, &SHOP_JAKE, &SHOP_GUNRUNNERS, &SHOP_BOS, &SHOP_TRADER,
+};
+static Shop shelves_at_open[COUNT(ALL_SHOPS)];
+static int shelves_captured;
+
+void shops_init(void) {
+  for (int i = 0; i < COUNT(ALL_SHOPS); i++) shelves_at_open[i] = *ALL_SHOPS[i];
+  shelves_captured = 1;
+}
+
+void shops_restock(void) {
+  if (!shelves_captured) shops_init();
+  for (int i = 0; i < COUNT(ALL_SHOPS); i++) *ALL_SHOPS[i] = shelves_at_open[i];
+}

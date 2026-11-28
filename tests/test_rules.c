@@ -4,12 +4,15 @@
 #include "items.h"
 #include "art.h"
 #include "content/content.h"
+#include "content/shops.h"
 
 #include <string.h>
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static Special make_special(int value) {
   Special s;
@@ -280,6 +283,126 @@ static void test_art_and_gates(void) {
   assert(!art_has_portrait("not_an_npc"));
 }
 
+static void test_saves_and_death(void) {
+  char origin[512];
+  assert(getcwd(origin, sizeof origin) != NULL);
+  char dir[] = "/tmp/txtfallout-restart-XXXXXX";
+  assert(mkdtemp(dir) != NULL);
+  assert(chdir(dir) == 0);
+
+  int tags[MAX_TAGS];
+  for (int i = 0; i < MAX_TAGS; i++) tags[i] = -1;
+
+  Game g;
+  memset(&g, 0, sizeof g);
+  game_new(&g, "Restarter", 0, make_special(5), NULL, 0, tags);
+  assert(g.last_slot == 0);
+  assert(g.difficulty == DIFF_NORMAL);
+  assert(!restart_from_save(&g)); /* nothing saved yet */
+  assert(g.p.hp == 30);
+
+  assert(difficulty_edge(DIFF_EASY) > difficulty_edge(DIFF_NORMAL));
+  assert(difficulty_edge(DIFF_NORMAL) > difficulty_edge(DIFF_HARD));
+  assert(difficulty_edge(-1) == difficulty_edge(DIFF_NORMAL));
+  assert(difficulty_edge(DIFF_COUNT) == difficulty_edge(DIFF_NORMAL));
+
+  g.difficulty = DIFF_HARD;
+  g.p.caps = 42;
+  set_flag(&g, F_chip_returned, 1);
+  assert(save_game(&g, 2));
+  g.last_slot = 2; /* what the save command records */
+
+  char summary[160];
+  assert(save_summary(2, summary, sizeof summary));
+  assert(strstr(summary, "Restarter") != NULL);
+  assert(strstr(summary, "level 1") != NULL);
+  assert(strstr(summary, "Vault 13") != NULL);
+  assert(!save_summary(3, summary, sizeof summary));
+
+  char who[40];
+  assert(slot_dweller(2, who, sizeof who));
+  assert(strcmp(who, "Restarter") == 0);
+  assert(!slot_dweller(3, who, sizeof who)); /* empty slot, no dweller */
+
+  g.p.hp = 0;
+  g.p.caps = 0;
+  set_flag(&g, F_chip_returned, 0);
+  g.game_over = OVER_DEATH;
+
+  assert(restart_from_save(&g));
+  assert(g.game_over == OVER_NONE);
+  assert(!g.finished);
+  assert(!g.in_combat);
+  assert(g.mode == MODE_AREA);
+  assert(g.p.hp == 30);
+  assert(g.p.caps == 42);
+  assert(g.difficulty == DIFF_HARD);
+  assert(player_flag(&g, F_chip_returned));
+  assert(g.last_slot == 2); /* load_game records the slot it read */
+
+  g.game_over = OVER_DEATH;
+  g.last_slot = 0;
+  assert(!restart_from_save(&g));
+  assert(g.game_over == OVER_DEATH);
+
+  g.last_slot = 3; /* empty slot */
+  assert(!restart_from_save(&g));
+  assert(g.game_over == OVER_DEATH);
+
+  remove(save_path(2));
+  assert(chdir(origin) == 0);
+  rmdir(dir);
+}
+
+static void test_mariposa_ruin(void) {
+  Game g;
+  memset(&g, 0, sizeof g);
+  const Location *loc = LOCATIONS[find_location("mariposa")];
+  const Area *surface = &loc->areas[find_area(loc, "surface")];
+  assert(surface->dyn_desc != NULL);
+
+  int entry = -1;
+  for (int i = 0; i < surface->nactions; i++)
+    if (surface->actions[i].avail && strcmp(surface->actions[i].label, "Approach the base") == 0)
+      entry = i;
+  assert(entry >= 0);
+  assert(surface->actions[entry].avail(&g));
+  const char *intact = surface->dyn_desc(&g);
+
+  set_flag(&g, F_mariposa_destroyed, 1);
+  assert(!surface->actions[entry].avail(&g)); /* the entrance is sealed */
+  assert(strcmp(intact, surface->dyn_desc(&g)) != 0);
+}
+
+static void test_shop_restock(void) {
+  shops_init();
+  int slot = -1;
+  for (int i = 0; i < SHOP_JAKE.nstock; i++)
+    if (SHOP_JAKE.stock[i].item == I_AMMO223) slot = i;
+  assert(slot >= 0);
+  int stocked = SHOP_JAKE.stock[slot].qty;
+  int rows = SHOP_JAKE.nstock;
+
+  Game g;
+  memset(&g, 0, sizeof g);
+  g.water_days = 100;
+  g.day = SHOP_RESTOCK_DAYS - 1;
+
+  SHOP_JAKE.stock[slot].qty = 0;
+  SHOP_JAKE.nstock = 12; /* shelves filled up with loot */
+  advance_days(&g, 1);
+  assert(g.day == SHOP_RESTOCK_DAYS);
+  assert(SHOP_JAKE.stock[slot].qty == stocked);
+  assert(SHOP_JAKE.nstock == rows);
+
+  SHOP_JAKE.stock[slot].qty = 0;
+  advance_days(&g, 1); /* midweek, nothing restocks */
+  assert(SHOP_JAKE.stock[slot].qty == 0);
+
+  shops_restock();
+  assert(SHOP_JAKE.stock[slot].qty == stocked);
+}
+
 static void test_content_integrity(void) {
   assert(NLOCATIONS_TOTAL == 10);
   for (int i = 0; i < NLOCATIONS_TOTAL; i++) {
@@ -339,7 +462,10 @@ int main(void) {
   test_chems();
   test_reputation();
   test_later_area_content();
+  test_mariposa_ruin();
   test_art_and_gates();
+  test_saves_and_death();
+  test_shop_restock();
   test_content_integrity();
   test_story_tables();
   printf("all rules tests passed\n");

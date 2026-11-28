@@ -28,6 +28,17 @@ static void sneak_in(Game *g) {
 
 static int base_closed(Game *g) { return !player_flag(g, F_mariposa_entered); }
 static int base_open(Game *g) { return player_flag(g, F_mariposa_entered); }
+static int base_intact(Game *g) { return !player_flag(g, F_mariposa_destroyed); }
+
+static void go_entrance(Game *g) {
+  int entrance = find_area(&loc_mariposa, "entrance");
+  enter_area(g, find_location("mariposa"), entrance >= 0 ? entrance : 0);
+}
+
+static void go_surface(Game *g) {
+  int surface = find_area(&loc_mariposa, "surface");
+  enter_area(g, find_location("mariposa"), surface >= 0 ? surface : 0);
+}
 
 static void go_command(Game *g) {
   int command = find_area(&loc_mariposa, "command");
@@ -62,8 +73,22 @@ static void blow_base(Game *g) {
   set_flag(g, F_mariposa_destroyed, 1);
   set_flag(g, F_vats_seen, 1);
   gain_xp(g, 800);
-  ui_event("good", "You route the coolant into the reactor. The base has perhaps ten minutes "
-                   "left. You leave at a run.");
+  ui_event("good", "You route the coolant back through the reactor and run. Behind you the "
+                   "corridor lights go out in banks, and the floor begins to hum through your "
+                   "boots.");
+  go_surface(g);
+  ui_event("warn", "The blast doors fold inward with a sound you feel in your teeth. By the "
+                   "time the dust settles, Mariposa is a crater, and the FEV vats are steam "
+                   "and scrap.");
+}
+
+static const char *surface_desc(Game *g) {
+  if (player_flag(g, F_mariposa_destroyed))
+    return "A crater four hundred metres across, still warm, with the bunker's blast doors "
+           "folded up out of the sand like a broken lid. Nothing inside survived the reactor, "
+           "and nothing inside is coming out.";
+  return "A concrete bunker half swallowed by sand, ringed with wire and warning signs in "
+         "three languages. The blast doors are open, and the guards are not hiding.";
 }
 
 static int terminal_open(Game *g) { return !player_flag(g, F_mariposa_known) || !player_flag(g, F_cathedral_known); }
@@ -138,7 +163,10 @@ static void free_prisoners(Game *g) {
 
 /* ------------------------------------------------------------------ areas */
 
-static const Exit exits_surface[] = { { "Approach the base", "north", "entrance" } };
+/* One way in, and it shuts for good once the reactor goes. */
+static const Action actions_surface[] = {
+  { "Approach the base", base_intact, go_entrance },
+};
 
 static const Exit exits_entrance[] = {
   { "Back outside", "south", "surface" },
@@ -174,7 +202,8 @@ static const Area mariposa_areas[] = {
     .id = "surface", .name = "Mariposa Surface",
     .desc = "A concrete bunker half swallowed by sand, ringed with wire and warning signs in "
             "three languages. The blast doors are open, and the guards are not hiding.",
-    .exits = exits_surface, .nexits = COUNT(exits_surface),
+    .dyn_desc = surface_desc,
+    .actions = actions_surface, .nactions = COUNT(actions_surface),
     .worldmap = 1,
   },
   {

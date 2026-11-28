@@ -23,6 +23,22 @@ static const AimSpot AIM_SPOTS[] = {
 
 #define AIM_COUNT ((int)(sizeof AIM_SPOTS / sizeof AIM_SPOTS[0]))
 
+/* The player is the underdog in the raw numbers (starting small-guns skill is a
+   third of a raider's accuracy, and most encounters are two or three
+   hostiles), so combat is tilted in their favour by the edge their difficulty
+   picked at character creation: their attacks are EDGE points more accurate and
+   do +EDGE% damage after armour, incoming attacks are EDGE points less
+   accurate and do -EDGE% damage. See DIFFICULTY_TABLE in rules.c. */
+
+static int outgoing_damage(const Game *g, int damage) {
+  return damage * (100 + difficulty_edge(g->difficulty)) / 100;
+}
+
+static int incoming_damage(const Game *g, int damage) {
+  int out = damage * (100 - difficulty_edge(g->difficulty)) / 100;
+  return out < 1 ? 1 : out;
+}
+
 static const ItemDef *current_weapon(const Game *g) {
   if (g->p.weapon < 0) return NULL;
   return &ITEMS[g->p.weapon];
@@ -111,6 +127,7 @@ static int hit_chance(Game *g, const Enemy *e, int aimed, int distance) {
   chance -= e->def->ac;
 
   if (g->p.crippled & (LIMB_LEFT_ARM | LIMB_RIGHT_ARM)) chance -= 15;
+  chance += difficulty_edge(g->difficulty);
   if (w && w->min_strength > effective_strength(&g->p)) chance -= 20;
   if (has_trait(&g->p, TR_ONE_HANDER)) {
     if (w && w->one_handed) chance += 10;
@@ -228,6 +245,7 @@ static void player_attack(Game *g, int aimed, int spot) {
   int final = bypass ? damage
                      : armor_damage(damage, e->def->dt, e->def->dr, w ? w->pierce : 0);
   if (final < 1) final = 1;
+  final = outgoing_damage(g, final);
   e->hp -= final;
   ui_event("combat", "You hit the %s for %d damage.", e->def->name, final);
 
@@ -267,11 +285,13 @@ static void player_burst(Game *g) {
   for (int shot = 0; shot < w->burst; shot++) {
     Enemy *e = &g->combat.enemies[index];
     if (!e->alive) break;
-    int chance = dice_clampi(skill_value(&g->p, w->skill) - e->def->ac - 10, 5, 90);
+    int chance = dice_clampi(skill_value(&g->p, w->skill) - e->def->ac - 10
+                               + difficulty_edge(g->difficulty), 5, 90);
     if (dice_roll(100) > chance) continue;
     int damage = dice_range(w->dmg_min, w->dmg_max);
     int final = armor_damage(damage, e->def->dt, e->def->dr, w->pierce);
     if (final < 1) final = 1;
+    final = outgoing_damage(g, final);
     e->hp -= final;
     ui_say("A round hits the %s for %d damage.", e->def->name, final);
     if (e->hp <= 0) enemy_dies(g, e);
@@ -399,6 +419,10 @@ static void companion_phase(Game *g) {
   }
 }
 
+static int enemy_hit_chance(const Game *g, const Enemy *e) {
+  return dice_clampi(e->def->skill + 20 - player_ac(g) - difficulty_edge(g->difficulty), 10, 90);
+}
+
 static void enemy_phase(Game *g) {
   for (int i = 0; i < g->combat.n; i++) {
     Enemy *e = &g->combat.enemies[i];
@@ -421,8 +445,7 @@ static void enemy_phase(Game *g) {
       if (g->combat.distance > range) continue;
     }
 
-    int chance = e->def->skill + 20 - player_ac(g);
-    chance = dice_clampi(chance, 10, 90);
+    int chance = enemy_hit_chance(g, e);
     if (dice_roll(100) > chance) {
       ui_say("The %s misses you.", e->def->name);
       continue;
@@ -435,6 +458,7 @@ static void enemy_phase(Game *g) {
     dr += g->p.chem_dr;
     int final = armor_damage(damage, dt, dr, 0);
     if (final < 1) final = 1;
+    final = incoming_damage(g, final);
     hurt_player(g, final);
     ui_event("combat", "The %s hits you for %d damage.", e->def->name, final);
 
@@ -444,6 +468,8 @@ static void enemy_phase(Game *g) {
     }
     if (g->p.hp <= 0) {
       g->p.hp = 0;
+      g->combat.killer = e->def->name;
+      g->combat.killer_damage = final + (e->def->poison > 0 ? e->def->poison : 0);
       g->in_combat = 0;
       g->game_over = OVER_DEATH;
       ui_event("bad", "You collapse. The wasteland keeps going without you.");
